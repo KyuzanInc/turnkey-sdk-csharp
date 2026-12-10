@@ -5,6 +5,7 @@ namespace Turnkey
         public const string SignatureScheme = "SIGNATURE_SCHEME_TK_API_P256";
         public const string StampHeaderName = "X-Stamp";
         public ApiKeyStamper(string apiPublicKey, string apiPrivateKey) { }
+        public string Sign(string payload, Turnkey.SignatureFormat format) { }
         public string SignWithApiKey(string content) { }
         public Turnkey.ApiKeyStamper.StampResult Stamp(string payload) { }
         public class StampResult
@@ -30,6 +31,7 @@ namespace Turnkey
         public static byte[] CompressRawPublicKey(byte[] rawPublicKey) { }
         public static string DecryptCredentialBundle(string encryptedCredentialBundle, string embeddedKey) { }
         public static string DecryptExportBundle(Turnkey.Crypto.DecryptExportBundleParams parameters) { }
+        public static string EncryptOtpCodeToBundle(string otpCode, string otpEncryptionTargetBundle, string publicKey, string? dangerouslyOverrideSignerPublicKey = null) { }
         public static string EncryptPrivateKeyToBundle(Turnkey.Crypto.EncryptPrivateKeyToBundleParams parameters) { }
         public static string FormatHpkeBuf(byte[] encryptedBuf) { }
         public static Turnkey.Crypto.KeyPair GenerateP256KeyPair() { }
@@ -38,12 +40,15 @@ namespace Turnkey
         public static byte[] HpkeDecrypt(Turnkey.Crypto.HpkeDecryptParams parameters) { }
         public static byte[] HpkeEncrypt(Turnkey.Crypto.HpkeEncryptParams parameters) { }
         public static byte[] UncompressRawPublicKey(byte[] rawPublicKey, Turnkey.Crypto.Curve curve = 0) { }
+        public static Turnkey.Crypto.VerificationTokenClaims VerifyOtpVerificationToken(string jwt, string? dangerouslyOverrideSignerPublicKey = null) { }
+        public static Turnkey.Crypto.VerificationTokenClaims VerifyOtpVerificationToken(string jwt, bool checkExpiry, string? dangerouslyOverrideSignerPublicKey = null) { }
         public static bool VerifySessionJwtSignature(string jwt, string? dangerouslyOverrideNotarizerPublicKey = null) { }
         public static class Constants
         {
             public const int UNCOMPRESSED_PUB_KEY_LENGTH_BYTES = 65;
             public static readonly string PRODUCTION_NOTARIZER_SIGN_PUBLIC_KEY;
             public static readonly string PRODUCTION_SIGNER_SIGN_PUBLIC_KEY;
+            public static readonly string PRODUCTION_TLS_FETCHER_SIGN_PUBLIC_KEY;
             public static readonly System.Collections.Generic.IReadOnlyList<string> ROTATION_SIGNER_SIGN_PUBLIC_KEYS;
             public static System.ReadOnlyMemory<byte> AES_KEY_INFO { get; }
             public static System.ReadOnlyMemory<byte> HPKE_VERSION { get; }
@@ -143,6 +148,17 @@ namespace Turnkey
                 public string? SessionType { get; set; }
                 public string? UserId { get; set; }
             }
+        }
+        public class VerificationTokenClaims
+        {
+            public VerificationTokenClaims() { }
+            public string Contact { get; set; }
+            public string Exp { get; set; }
+            public string Id { get; set; }
+            public string OrganizationId { get; set; }
+            public string PayloadJson { get; set; }
+            public string PublicKey { get; set; }
+            public string VerificationType { get; set; }
         }
     }
     public static class CryptoConstants
@@ -307,6 +323,11 @@ namespace Turnkey
             [System.Text.Json.Serialization.JsonPropertyName("organizationId")]
             public string OrganizationId { get; set; }
         }
+    }
+    public enum SignatureFormat
+    {
+        Der = 0,
+        Raw = 1,
     }
     [System.Text.Json.Serialization.JsonSerializable(typeof(Turnkey.ApiKeyStamper.TurnkeyStamp))]
     [System.Text.Json.Serialization.JsonSerializable(typeof(Turnkey.Crypto.HpkeBundlePayload))]

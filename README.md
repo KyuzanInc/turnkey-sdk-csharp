@@ -17,6 +17,11 @@ supported subset of explicitly pinned Turnkey TypeScript packages:
 | `@turnkey/api-key-stamper` | 0.5.0 |
 | `@turnkey/encoding` | 0.6.0 |
 
+The email OTP helpers come from `@turnkey/crypto` 2.15.0 and the raw signature
+format from `@turnkey/api-key-stamper` 0.6.21. Only those subsets follow the
+newer versions; see the supplementary pins in
+[`docs/compatibility/upstream-pins.md`](./docs/compatibility/upstream-pins.md).
+
 Exact npm tarball checksums and Git commits are documented in
 [`docs/compatibility/upstream-pins.md`](./docs/compatibility/upstream-pins.md).
 The authoritative Turnkey TypeScript SDK is
@@ -42,10 +47,11 @@ The supported API boundary and known verification gaps are explicit in:
 - `Turnkey.Encoding`: hexadecimal, base64url, base58, base58check, UTF-8, and
   point-encoding helpers.
 - `Turnkey.Crypto`: P-256 key generation, HPKE, HKDF, credential-bundle
-  decrypt, import-bundle encrypt, export-bundle decrypt, and session-JWT
-  signature verification.
+  decrypt, import-bundle encrypt, export-bundle decrypt, session-JWT
+  signature verification, and the email OTP helpers (OTP code encryption and
+  verification-token checks).
 - `Turnkey.ApiKeyStamper`: deterministic P-256 API-key stamps for the
-  `X-Stamp` header.
+  `X-Stamp` header, and signatures in DER or raw `r || s` format.
 - `Turnkey.Http`: typed signed-request builders for the supported Turnkey
   activity endpoints.
 

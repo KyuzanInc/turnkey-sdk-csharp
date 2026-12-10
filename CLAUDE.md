@@ -88,7 +88,7 @@ curl -sf -H "Authorization: Bearer $GH_TOKEN" \
     coverage ≥ 30% combined-TFM.
   - `Source checksum gate` —
     `tools/compatibility/tests/source-checksums-test.sh` passes and
-    `tools/compatibility/verify-source-checksums.sh` verifies all four pinned
+    `tools/compatibility/verify-source-checksums.sh` verifies all six pinned
     packages, retained paths, and SHA-256 values.
   - `Coverage map gate (upstream test ↔ C# test)` —
     `tools/compatibility/tests/coverage-map-test.sh` passes and

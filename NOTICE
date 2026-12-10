@@ -9,6 +9,11 @@ open-source packages for interoperability with the Turnkey API:
     @turnkey/api-key-stamper  version 0.5.0
     @turnkey/encoding         version 0.6.0
 
+and, for the email OTP helpers and the raw signature format only:
+
+    @turnkey/crypto           version 2.15.0
+    @turnkey/api-key-stamper  version 0.6.21
+
 The upstream TypeScript packages are licensed under Apache-2.0. The retained
 license text is included at LICENSES/Apache-2.0.txt. Exact npm versions,
 tarball checksums, and upstream Git commits are recorded in

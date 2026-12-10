@@ -21,6 +21,21 @@
 //                                        DecryptExportBundle /
 //                                        VerifySessionJwtSignature
 //
+// Email OTP subset, ported from @turnkey/crypto@2.15.0
+// (supplementary pin, see docs/adr/0006-supplementary-feature-pins.md):
+//
+// Upstream snapshot:
+//   tests/UpstreamSources/turnkey-crypto-2.15.0/
+//
+// Files covered:
+//   ts-source/constants.ts (subset)   -> Constants.PRODUCTION_TLS_FETCHER_SIGN_PUBLIC_KEY
+//   ts-source/turnkey.ts (subset)     -> EncryptOtpCodeToBundle /
+//                                        VerifyOtpVerificationToken /
+//                                        VerificationTokenClaims
+//   The HPKE path these call (hpkeEncrypt without purposeBinding,
+//   formatHpkeBuf, verifyEnclaveSignature) is unchanged in wire format from
+//   2.8.8; the 2.8.8 implementations above are reused.
+//
 // Deliberately outside the supported surface:
 //   hpkeAuthEncrypt, quorumKeyEncrypt, extractPrivateKeyFromPKCS8Bytes,
 //   fromDerSignature, toDerSignature
@@ -57,7 +72,8 @@ namespace Turnkey
 {
     /// <summary>
     /// Cryptographic primitives and Turnkey bundle helpers. Logical
-    /// compatibility port of <c>@turnkey/crypto</c> version 2.8.8.
+    /// compatibility port of <c>@turnkey/crypto</c> version 2.8.8, plus the
+    /// email OTP helpers of version 2.15.0.
     /// </summary>
     public static class Crypto
     {
@@ -159,6 +175,23 @@ namespace Turnkey
             /// <see cref="PRODUCTION_SIGNER_SIGN_PUBLIC_KEY"/>.</remarks>
             public static readonly string PRODUCTION_NOTARIZER_SIGN_PUBLIC_KEY =
                 "04d498aa87ac3bf982ac2b5dd9604d0074905cfbda5d62727c5a237b895e6749205e9f7cd566909c4387f6ca25c308445c60884b788560b785f4a96ac33702a469";
+
+            /// <summary>
+            /// Production TLS fetcher signing key. Turnkey signs email OTP
+            /// encryption target bundles and OTP verification tokens with it.
+            /// Ported from <c>@turnkey/crypto@2.15.0</c> <c>constants.ts</c>.
+            /// </summary>
+            /// <remarks>
+            /// This is a different key from
+            /// <see cref="PRODUCTION_SIGNER_SIGN_PUBLIC_KEY"/>. The OTP helpers
+            /// verify against exactly this key; the signer rotation set in
+            /// <see cref="ROTATION_SIGNER_SIGN_PUBLIC_KEYS"/> never applies to
+            /// it. See the rotation note on
+            /// <see cref="PRODUCTION_SIGNER_SIGN_PUBLIC_KEY"/> for why this is
+            /// <c>static readonly</c>.
+            /// </remarks>
+            public static readonly string PRODUCTION_TLS_FETCHER_SIGN_PUBLIC_KEY =
+                "046b4f88421f76b6ba418afc2ea1d8ced671337d7db6b80478a60d8531bf8f17fa9a512f0fef96fc0c9b4cd9dff70b34992e520ce04c79d931f6ff6296b547d201";
 
             /// <summary>
             /// Signer keys accepted alongside — never instead of —
@@ -1391,6 +1424,384 @@ namespace Turnkey
                 }
                 return NumericDateClaim.Present;
             }
+        }
+
+        #endregion
+
+        #region Email OTP helpers (turnkey.ts, @turnkey/crypto@2.15.0)
+
+        /// <summary>
+        /// Encrypt an OTP code and a client public key to the target key in an
+        /// OTP encryption target bundle. Equivalent to upstream
+        /// <c>turnkey.ts encryptOtpCodeToBundle</c> in
+        /// <c>@turnkey/crypto@2.15.0</c>.
+        /// </summary>
+        /// <remarks>
+        /// <para>The bundle is the signed <c>{ enclaveQuorumPublic,
+        /// dataSignature, data }</c> JSON that Turnkey returns from the OTP init
+        /// activity. Its <c>enclaveQuorumPublic</c> must equal the TLS fetcher
+        /// signing key exactly, and <c>dataSignature</c> must be a valid DER
+        /// ECDSA signature over <c>SHA-256(data)</c> by that key, before
+        /// anything is encrypted. The signer rotation set never applies here.</para>
+        /// <para>The plaintext is the UTF-8 JSON
+        /// <c>{"otp_code":"&lt;code&gt;","public_key":"&lt;publicKey&gt;"}</c>,
+        /// HPKE-encrypted to <c>targetPublic</c> from the signed data, and the
+        /// result is returned in the <see cref="FormatHpkeBuf"/> format.</para>
+        /// </remarks>
+        /// <param name="otpCode">The OTP code the user entered.</param>
+        /// <param name="otpEncryptionTargetBundle">The signed target bundle from OTP init.</param>
+        /// <param name="publicKey">
+        /// Compressed hex session public key to bind into the bundle. Turnkey
+        /// binds the verification token it issues to this key.
+        /// </param>
+        /// <param name="dangerouslyOverrideSignerPublicKey">
+        /// Test-only override for the TLS fetcher signing key. Leave null in
+        /// production so <see cref="Constants.PRODUCTION_TLS_FETCHER_SIGN_PUBLIC_KEY"/>
+        /// is used. Never set it from configuration or other untrusted input.
+        /// </param>
+        /// <returns>The encrypted OTP bundle (JSON with <c>encappedPublic</c> and <c>ciphertext</c>).</returns>
+        /// <exception cref="ArgumentNullException">A required argument is null.</exception>
+        /// <exception cref="JsonException">The bundle or its signed data is not valid JSON.</exception>
+        /// <exception cref="InvalidOperationException">
+        /// The bundle is not signed by the expected key, its signature does not
+        /// verify, or its signed data has no <c>targetPublic</c>.
+        /// </exception>
+        public static string EncryptOtpCodeToBundle(
+            string otpCode,
+            string otpEncryptionTargetBundle,
+            string publicKey,
+            string? dangerouslyOverrideSignerPublicKey = null)
+        {
+            if (otpCode == null) throw new ArgumentNullException(nameof(otpCode));
+            if (otpEncryptionTargetBundle == null) throw new ArgumentNullException(nameof(otpEncryptionTargetBundle));
+            if (publicKey == null) throw new ArgumentNullException(nameof(publicKey));
+
+            // Upstream order, exactly:
+            //   1. JSON.parse(otpEncryptionTargetBundle)
+            //   2. verifyEnclaveSignature(..., override ?? PRODUCTION_TLS_FETCHER_SIGN_PUBLIC_KEY)
+            //   3. parse signed data, read targetPublic
+            //   4. hpkeEncrypt({ otp_code, public_key }) + formatHpkeBuf
+            using var bundleDoc = JsonDocument.Parse(otpEncryptionTargetBundle);
+            var parsedBundle = bundleDoc.RootElement;
+
+            string? enclaveQuorumPublic = GetStringOrNull(parsedBundle, "enclaveQuorumPublic");
+            string? dataSignature = GetStringOrNull(parsedBundle, "dataSignature");
+            string? signedDataHex = GetStringOrNull(parsedBundle, "data");
+
+            // An explicit expected key is always passed, so VerifyEnclaveSignature
+            // compares enclaveQuorumPublic against exactly this key (no signer
+            // rotation set) and throws on a mismatch before it checks the
+            // signature.
+            bool verified = VerifyEnclaveSignature(
+                enclaveQuorumPublic,
+                dataSignature,
+                signedDataHex,
+                dangerouslyOverrideSignerPublicKey ?? Constants.PRODUCTION_TLS_FETCHER_SIGN_PUBLIC_KEY);
+            if (!verified)
+            {
+                throw new InvalidOperationException(
+                    "OTP encryption target bundle signature verification failed");
+            }
+
+            var signedDataBytes = Encoding.Uint8ArrayFromHexString(signedDataHex!);
+            using var signedDoc = JsonDocument.Parse(System.Text.Encoding.UTF8.GetString(signedDataBytes));
+            string? targetPublic = GetStringOrNull(signedDoc.RootElement, "targetPublic");
+            if (string.IsNullOrEmpty(targetPublic))
+            {
+                throw new InvalidOperationException(
+                    "missing \"targetPublic\" in OTP encryption target bundle signed data");
+            }
+            var targetKeyBuf = Encoding.Uint8ArrayFromHexString(targetPublic!);
+
+            // JSON.stringify({ otp_code: otpCode, public_key: publicKey }):
+            // this key order, no whitespace, JS-compatible string escaping.
+            byte[] plainTextBuf;
+            using (var buffer = new System.IO.MemoryStream())
+            {
+                using (var writer = new Utf8JsonWriter(
+                    buffer, new JsonWriterOptions { Encoder = TurnkeyJsonContext.JsCompatibleEncoder }))
+                {
+                    writer.WriteStartObject();
+                    writer.WriteString("otp_code", otpCode);
+                    writer.WriteString("public_key", publicKey);
+                    writer.WriteEndObject();
+                }
+                plainTextBuf = buffer.ToArray();
+            }
+
+            try
+            {
+                var encryptedBuf = HpkeEncrypt(new HpkeEncryptParams
+                {
+                    PlainTextBuf = plainTextBuf,
+                    TargetKeyBuf = targetKeyBuf,
+                });
+                return FormatHpkeBuf(encryptedBuf);
+            }
+            finally
+            {
+                // The plaintext carries the OTP code.
+                CryptographicOperations.ZeroMemory(plainTextBuf);
+            }
+        }
+
+        /// <summary>
+        /// Claims of an OTP verification token that passed
+        /// <see cref="VerifyOtpVerificationToken(string, string?)"/>. Mirrors
+        /// upstream <c>VerificationTokenClaims</c>; every member is a required,
+        /// non-empty string claim.
+        /// </summary>
+        public class VerificationTokenClaims
+        {
+            /// <summary>Verification token id (<c>id</c>).</summary>
+            public string Id { get; set; } = string.Empty;
+
+            /// <summary>Verification type, e.g. <c>OTP_TYPE_EMAIL</c> (<c>verification_type</c>).</summary>
+            public string VerificationType { get; set; } = string.Empty;
+
+            /// <summary>The email address or phone number the OTP was sent to (<c>contact</c>).</summary>
+            public string Contact { get; set; } = string.Empty;
+
+            /// <summary>Turnkey organization id (<c>organization_id</c>).</summary>
+            public string OrganizationId { get; set; } = string.Empty;
+
+            /// <summary>
+            /// The client public key bound into the encrypted OTP bundle
+            /// (<c>public_key</c>).
+            /// </summary>
+            public string PublicKey { get; set; } = string.Empty;
+
+            /// <summary>
+            /// Expiry as a millisecond Unix epoch string (<c>exp</c>), not an
+            /// RFC 7519 NumericDate in seconds.
+            /// </summary>
+            public string Exp { get; set; } = string.Empty;
+
+            /// <summary>The decoded payload segment verbatim, for claims this type does not model.</summary>
+            public string PayloadJson { get; set; } = string.Empty;
+        }
+
+        /// <summary>
+        /// Verify an OTP verification token and return its claims. Equivalent
+        /// to upstream <c>turnkey.ts verifyOtpVerificationToken</c> in
+        /// <c>@turnkey/crypto@2.15.0</c>, including its expiry check.
+        /// </summary>
+        /// <remarks>
+        /// <para>OTP verification tokens are standard ES256 JWTs: the header
+        /// must be <c>alg = ES256</c> and <c>typ = JWT</c>, and the signature is
+        /// a raw <c>r || s</c> P-256 ECDSA signature over a single
+        /// <c>SHA-256(header.payload)</c> (session JWTs use a double hash
+        /// instead). The required claims are <c>id</c>,
+        /// <c>verification_type</c>, <c>contact</c>, <c>organization_id</c>,
+        /// <c>public_key</c> and <c>exp</c>.</para>
+        /// <para>This method does not compare <c>contact</c> or
+        /// <c>public_key</c> with anything. A login flow must check that they
+        /// equal the email the user entered and the session public key it
+        /// encrypted into the OTP bundle.</para>
+        /// </remarks>
+        /// <param name="jwt">The verification token.</param>
+        /// <param name="dangerouslyOverrideSignerPublicKey">
+        /// Test-only override for the TLS fetcher signing key. Leave null in
+        /// production so <see cref="Constants.PRODUCTION_TLS_FETCHER_SIGN_PUBLIC_KEY"/>
+        /// is used.
+        /// </param>
+        /// <returns>The verified claims.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="jwt"/> is null.</exception>
+        /// <exception cref="InvalidOperationException">
+        /// The token is malformed, has an unsupported header, its signature
+        /// does not verify, a required claim is missing, <c>exp</c> is not a
+        /// number, or it has expired.
+        /// </exception>
+        public static VerificationTokenClaims VerifyOtpVerificationToken(
+            string jwt,
+            string? dangerouslyOverrideSignerPublicKey = null)
+        {
+            return VerifyOtpVerificationToken(jwt, checkExpiry: true, dangerouslyOverrideSignerPublicKey);
+        }
+
+        /// <summary>
+        /// Same as <see cref="VerifyOtpVerificationToken(string, string?)"/>,
+        /// with the expiry check optional.
+        /// </summary>
+        /// <remarks>
+        /// Pass <paramref name="checkExpiry"/> <c>false</c> in a client that
+        /// cannot trust its own clock, such as a game on a player's device,
+        /// when the server that consumes the token and Turnkey both reject an
+        /// expired token anyway. <c>exp</c> is still required and must still be
+        /// a number. Not part of upstream; this is a C# adaptation.
+        /// </remarks>
+        /// <param name="jwt">The verification token.</param>
+        /// <param name="checkExpiry">Whether to reject a token whose <c>exp</c> is in the past.</param>
+        /// <param name="dangerouslyOverrideSignerPublicKey">
+        /// Test-only override for the TLS fetcher signing key. Leave null in production.
+        /// </param>
+        /// <returns>The verified claims.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="jwt"/> is null.</exception>
+        /// <exception cref="InvalidOperationException">See <see cref="VerifyOtpVerificationToken(string, string?)"/>.</exception>
+        public static VerificationTokenClaims VerifyOtpVerificationToken(
+            string jwt,
+            bool checkExpiry,
+            string? dangerouslyOverrideSignerPublicKey = null)
+        {
+            if (jwt == null) throw new ArgumentNullException(nameof(jwt));
+
+            string signerKeyHex =
+                dangerouslyOverrideSignerPublicKey ?? Constants.PRODUCTION_TLS_FETCHER_SIGN_PUBLIC_KEY;
+
+            // 1. split JWT + verify header (standard ES256 JWT)
+            var parts = jwt.Split('.');
+            if (parts.Length != 3)
+            {
+                throw new InvalidOperationException("invalid JWT: need 3 parts");
+            }
+            string headerB64 = parts[0];
+            string payloadB64 = parts[1];
+            string signatureB64 = parts[2];
+            string signingInput = headerB64 + "." + payloadB64;
+
+            // Pin alg/typ before the signature check, as upstream does, so a
+            // token with another alg ("none", "HS256") fails with a clear error.
+            string? alg;
+            string? typ;
+            using (var headerDoc = ParseJwtJsonSegment(headerB64, "header"))
+            {
+                alg = GetStringOrNull(headerDoc.RootElement, "alg");
+                typ = GetStringOrNull(headerDoc.RootElement, "typ");
+            }
+            if (!string.Equals(alg, "ES256", StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException(
+                    "OTP verification token has unsupported alg (expected 'ES256'): " + (alg ?? "undefined"));
+            }
+            if (!string.Equals(typ, "JWT", StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException(
+                    "OTP verification token has unsupported typ (expected 'JWT'): " + (typ ?? "undefined"));
+            }
+
+            // 2. sha256(header.payload): standard ES256, single hash
+            byte[] msgDigest;
+            using (var sha256 = SHA256.Create())
+            {
+                msgDigest = sha256.ComputeHash(System.Text.Encoding.UTF8.GetBytes(signingInput));
+            }
+
+            // 3-5. decode the raw r||s signature and verify it
+            byte[] signature;
+            try
+            {
+                signature = Base64UrlDecode(signatureB64);
+            }
+            catch (FormatException error)
+            {
+                throw new InvalidOperationException("OTP verification token signature is invalid", error);
+            }
+            var publicKey = Encoding.Uint8ArrayFromHexString(signerKeyHex);
+            if (!VerifyP256RawSignature(publicKey, signature, msgDigest))
+            {
+                throw new InvalidOperationException("OTP verification token signature is invalid");
+            }
+
+            // 6. decode and validate claims
+            string payloadJson;
+            try
+            {
+                payloadJson = StrictUtf8.GetString(Base64UrlDecode(payloadB64));
+            }
+            catch (Exception error) when (
+                error is FormatException || error is System.Text.DecoderFallbackException)
+            {
+                throw new InvalidOperationException(
+                    "invalid JWT: payload segment is not canonical base64url UTF-8", error);
+            }
+
+            VerificationTokenClaims claims;
+            JsonDocument payloadDoc;
+            try
+            {
+                payloadDoc = JsonDocument.Parse(payloadJson);
+            }
+            catch (JsonException error)
+            {
+                throw new InvalidOperationException("invalid JWT: payload is not valid JSON", error);
+            }
+            using (payloadDoc)
+            {
+                var root = payloadDoc.RootElement;
+                claims = new VerificationTokenClaims
+                {
+                    Id = RequireOtpTokenClaim(root, "id"),
+                    VerificationType = RequireOtpTokenClaim(root, "verification_type"),
+                    Contact = RequireOtpTokenClaim(root, "contact"),
+                    OrganizationId = RequireOtpTokenClaim(root, "organization_id"),
+                    PublicKey = RequireOtpTokenClaim(root, "public_key"),
+                    Exp = RequireOtpTokenClaim(root, "exp"),
+                    PayloadJson = payloadJson,
+                };
+            }
+
+            // 7. enforce expiry (exp is a millisecond-epoch string)
+            if (!TryParseJsNumber(claims.Exp, out double expMs) || !double.IsFinite(expMs))
+            {
+                throw new InvalidOperationException("OTP verification token has an invalid 'exp' claim");
+            }
+            if (checkExpiry && expMs < DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())
+            {
+                throw new InvalidOperationException("OTP verification token has expired");
+            }
+
+            return claims;
+        }
+
+        /// <summary>
+        /// Decode a JWT segment as strict base64url UTF-8 JSON. The caller owns
+        /// the returned document.
+        /// </summary>
+        private static JsonDocument ParseJwtJsonSegment(string segment, string name)
+        {
+            try
+            {
+                return JsonDocument.Parse(StrictUtf8.GetString(Base64UrlDecode(segment)));
+            }
+            catch (Exception error) when (
+                error is FormatException
+                || error is System.Text.DecoderFallbackException
+                || error is JsonException)
+            {
+                throw new InvalidOperationException(
+                    "invalid JWT: " + name + " segment is not base64url UTF-8 JSON", error);
+            }
+        }
+
+        /// <summary>
+        /// Upstream: <c>if (!claims[field] || typeof claims[field] !== "string") throw</c>.
+        /// </summary>
+        private static string RequireOtpTokenClaim(JsonElement root, string name)
+        {
+            string? value = GetStringOrNull(root, name);
+            if (string.IsNullOrEmpty(value))
+            {
+                throw new InvalidOperationException(
+                    "OTP verification token missing required '" + name + "' claim");
+            }
+            return value!;
+        }
+
+        /// <summary>
+        /// Decimal subset of JavaScript <c>Number(string)</c>: surrounding
+        /// whitespace, an optional sign, a decimal point and an exponent.
+        /// Unlike JavaScript, hexadecimal, binary and octal prefixes are not
+        /// accepted; Turnkey writes <c>exp</c> as decimal digits.
+        /// </summary>
+        private static bool TryParseJsNumber(string value, out double result)
+        {
+            return double.TryParse(
+                value.Trim(),
+                System.Globalization.NumberStyles.AllowLeadingSign
+                    | System.Globalization.NumberStyles.AllowDecimalPoint
+                    | System.Globalization.NumberStyles.AllowExponent,
+                System.Globalization.CultureInfo.InvariantCulture,
+                out result);
         }
 
         #endregion

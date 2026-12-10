@@ -7,7 +7,7 @@ stored transcript from any particular review tool.
 
 | Layer | Evidence | Enforcement |
 |---|---|---|
-| Upstream source integrity | Pinned TypeScript sources, the four-package set, and SHA-256 manifest | `./tools/compatibility/tests/source-checksums-test.sh`, `./tools/compatibility/verify-source-checksums.sh`, and CI |
+| Upstream source integrity | Pinned TypeScript sources, the six-entry package set, and SHA-256 manifest | `./tools/compatibility/tests/source-checksums-test.sh`, `./tools/compatibility/verify-source-checksums.sh`, and CI |
 | Upstream test coverage | Each upstream test maps to a C# test or a reasoned N/A row | `./tools/compatibility/coverage-map.sh --check` and CI |
 | Coverage-gate integrity | Ordinary or skipped methods cannot satisfy mappings; generated outputs cannot be stale | `./tools/compatibility/tests/coverage-map-test.sh` and CI |
 | Published-package provenance | Exact npm versions and tarball SHA-256 values | [`upstream-pins.md`](./upstream-pins.md) and [`package-checksums.txt`](../../tests/UpstreamSources/package-checksums.txt) |
@@ -20,7 +20,8 @@ rows, every N/A row must have a non-empty explanation, and the committed TSV
 and Markdown outputs must match a fresh generation.
 
 The retained-source package set and `package-checksums.txt` must match the exact
-four pinned package-version identifiers. Tarball checksum fields must be
+six pinned package-version identifiers: the four base pins and the two
+supplementary feature pins described in [`upstream-pins.md`](./upstream-pins.md). Tarball checksum fields must be
 lowercase 64-character SHA-256 hex strings. Removing or substituting a package
 snapshot and its manifest rows is a gate failure, not a zero-drift result.
 
@@ -48,6 +49,14 @@ the .NET tests before accepting changes.
 - Standard-vector coverage is incomplete beyond the committed HKDF and
   existing curve/vector tests.
 - No live Turnkey backend test harness is currently committed.
+- The email OTP helpers have no committed Node-generated fixture.
+  `EncryptOtpCodeToBundle` output was decrypted by upstream
+  `@turnkey/crypto@2.15.0` `hpkeDecrypt`, and an upstream
+  `encryptOtpCodeToBundle` output by this port's `HpkeDecrypt`, in a one-off
+  check when the helpers were added; the plaintext JSON was byte-identical.
+  The production TLS fetcher key is pinned by the retained production-signed
+  verification token. A valid production-signed OTP target bundle is not
+  available as a public vector.
 - Proof fixtures validate provenance and structure only; no proof verifier is
   included.
 
