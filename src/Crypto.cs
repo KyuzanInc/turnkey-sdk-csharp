@@ -54,6 +54,7 @@
 //   - Newtonsoft.Json dependency dropped.
 
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
@@ -1515,22 +1516,31 @@ namespace Turnkey
 
             // JSON.stringify({ otp_code: otpCode, public_key: publicKey }):
             // this key order, no whitespace, JS-compatible string escaping.
-            byte[] plainTextBuf;
-            using (var buffer = new System.IO.MemoryStream())
+            //
+            // Utf8JsonWriter writes straight into this buffer, so no copy is left
+            // behind for values that need no JSON escaping, such as an OTP code
+            // or a hex public key (escaped values pass through a temporary buffer
+            // that cannot be cleared from here). The otpCode and publicKey
+            // strings themselves cannot be erased.
+            //
+            // The capacity covers the worst-case escaped length plus the writer's
+            // growth request, so the buffer is never reallocated, which would
+            // abandon an uncleared copy.
+            var plainTextWriter = new ArrayBufferWriter<byte>(
+                OtpPlaintextGrowthHint + 64 + 6 * (otpCode.Length + publicKey.Length));
+            byte[]? plainTextBuf = null;
+            try
             {
                 using (var writer = new Utf8JsonWriter(
-                    buffer, new JsonWriterOptions { Encoder = TurnkeyJsonContext.JsCompatibleEncoder }))
+                    plainTextWriter, new JsonWriterOptions { Encoder = TurnkeyJsonContext.JsCompatibleEncoder }))
                 {
                     writer.WriteStartObject();
                     writer.WriteString("otp_code", otpCode);
                     writer.WriteString("public_key", publicKey);
                     writer.WriteEndObject();
                 }
-                plainTextBuf = buffer.ToArray();
-            }
+                plainTextBuf = plainTextWriter.WrittenSpan.ToArray();
 
-            try
-            {
                 var encryptedBuf = HpkeEncrypt(new HpkeEncryptParams
                 {
                     PlainTextBuf = plainTextBuf,
@@ -1541,7 +1551,11 @@ namespace Turnkey
             finally
             {
                 // The plaintext carries the OTP code.
-                CryptographicOperations.ZeroMemory(plainTextBuf);
+                plainTextWriter.Clear();
+                if (plainTextBuf != null)
+                {
+                    CryptographicOperations.ZeroMemory(plainTextBuf);
+                }
             }
         }
 
@@ -1629,6 +1643,10 @@ namespace Turnkey
         /// when the server that consumes the token and Turnkey both reject an
         /// expired token anyway. <c>exp</c> is still required and must still be
         /// a number. Not part of upstream; this is a C# adaptation.
+        /// <para>Security: with <paramref name="checkExpiry"/> <c>false</c>, an
+        /// expired token passes this method. Pass <c>false</c> only when every
+        /// server that accepts the token checks <c>exp</c> itself. If clock skew
+        /// is the only concern, keep the check on.</para>
         /// </remarks>
         /// <param name="jwt">The verification token.</param>
         /// <param name="checkExpiry">Whether to reject a token whose <c>exp</c> is in the past.</param>
@@ -1813,6 +1831,12 @@ namespace Turnkey
         /// bundle. A genuine bundle is roughly 120 characters.
         /// </summary>
         private const int MaxCredentialBundleLength = 1024;
+
+        /// <summary>
+        /// Size, in bytes, that <see cref="Utf8JsonWriter"/> asks its
+        /// <see cref="IBufferWriter{T}"/> for at minimum when it has to grow.
+        /// </summary>
+        private const int OtpPlaintextGrowthHint = 4096;
 
         /// <summary>
         /// UTF-8 decoder that throws on malformed byte sequences instead of
