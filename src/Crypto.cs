@@ -1462,6 +1462,10 @@ namespace Turnkey
         /// </param>
         /// <returns>The encrypted OTP bundle (JSON with <c>encappedPublic</c> and <c>ciphertext</c>).</returns>
         /// <exception cref="ArgumentNullException">A required argument is null.</exception>
+        /// <exception cref="ArgumentException">
+        /// <paramref name="otpCode"/> or <paramref name="publicKey"/> has an
+        /// unpaired surrogate (ill-formed UTF-16).
+        /// </exception>
         /// <exception cref="JsonException">The bundle or its signed data is not valid JSON.</exception>
         /// <exception cref="InvalidOperationException">
         /// The bundle is not signed by the expected key, its signature does not
@@ -1476,6 +1480,12 @@ namespace Turnkey
             if (otpCode == null) throw new ArgumentNullException(nameof(otpCode));
             if (otpEncryptionTargetBundle == null) throw new ArgumentNullException(nameof(otpEncryptionTargetBundle));
             if (publicKey == null) throw new ArgumentNullException(nameof(publicKey));
+            // JS JSON.stringify escapes an unpaired surrogate as \uXXXX, but
+            // System.Text.Json replaces it with U+FFFD, so the enclave would
+            // receive a different code. Reject it up front, as Http does for
+            // signed request bodies.
+            Http.RequireWellFormedUtf16(otpCode, "otpCode", nameof(otpCode));
+            Http.RequireWellFormedUtf16(publicKey, "publicKey", nameof(publicKey));
 
             // Upstream order, exactly:
             //   1. JSON.parse(otpEncryptionTargetBundle)
@@ -1515,7 +1525,8 @@ namespace Turnkey
             var targetKeyBuf = Encoding.Uint8ArrayFromHexString(targetPublic!);
 
             // JSON.stringify({ otp_code: otpCode, public_key: publicKey }):
-            // this key order, no whitespace, JS-compatible string escaping.
+            // this key order, no whitespace, JS-compatible escaping (unpaired
+            // surrogates were rejected above, so the two never differ).
             //
             // Utf8JsonWriter writes straight into this buffer, so no copy is left
             // behind for values that need no JSON escaping, such as an OTP code
@@ -1617,7 +1628,7 @@ namespace Turnkey
         /// <param name="dangerouslyOverrideSignerPublicKey">
         /// Test-only override for the TLS fetcher signing key. Leave null in
         /// production so <see cref="Constants.PRODUCTION_TLS_FETCHER_SIGN_PUBLIC_KEY"/>
-        /// is used.
+        /// is used. Never set it from configuration or other untrusted input.
         /// </param>
         /// <returns>The verified claims.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="jwt"/> is null.</exception>
@@ -1647,11 +1658,20 @@ namespace Turnkey
         /// expired token passes this method. Pass <c>false</c> only when every
         /// server that accepts the token checks <c>exp</c> itself. If clock skew
         /// is the only concern, keep the check on.</para>
+        /// <para>Like the other overload, this method does not compare
+        /// <c>contact</c> or <c>public_key</c> with anything. A login flow must
+        /// check that they equal the email the user entered and the session
+        /// public key it encrypted into the OTP bundle. Otherwise a malicious or
+        /// compromised server can return a genuine token for another account,
+        /// bound to this session's key, and the user signs in to that
+        /// account.</para>
         /// </remarks>
         /// <param name="jwt">The verification token.</param>
         /// <param name="checkExpiry">Whether to reject a token whose <c>exp</c> is in the past.</param>
         /// <param name="dangerouslyOverrideSignerPublicKey">
-        /// Test-only override for the TLS fetcher signing key. Leave null in production.
+        /// Test-only override for the TLS fetcher signing key. Leave null in
+        /// production so <see cref="Constants.PRODUCTION_TLS_FETCHER_SIGN_PUBLIC_KEY"/>
+        /// is used. Never set it from configuration or other untrusted input.
         /// </param>
         /// <returns>The verified claims.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="jwt"/> is null.</exception>

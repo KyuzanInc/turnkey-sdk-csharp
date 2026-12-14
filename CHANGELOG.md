@@ -21,7 +21,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `@turnkey/api-key-stamper@0.6.21`. `SignatureFormat.Raw` returns the same
   low-S signature as 64-byte `r || s` hex.
 - Supplementary upstream pins for those subsets, with retained sources,
-  checksums, drift monitoring and coverage-map rows.
+  checksums, drift monitoring and coverage-map rows. Each snapshot is a subset
+  of upstream `src/`, listed in ADR-0006.
+- `EncryptOtpCodeToBundle` throws `ArgumentException` for a code or public key
+  with an unpaired surrogate.
+
+### Fixed
+
+- The upstream drift workflow matches an existing drift issue by its exact
+  title, so two pinned versions of one package cannot share an issue.
+
+## [2.0.0] — 2026-07-24
+
+### Changed
+
+- **Breaking:** misuse-resistant API for HPKE constants, trust anchors and
+  `baseUrl` (#29).
+
+## [1.0.1] — 2026-07-23
+
+### Fixed
+
+- Hardened input validation, secret handling and CI gates (#24).
+
+### Dependencies
+
+- Dependency and GitHub Actions updates (#22, #21, #13, #11, #15).
 
 ## [1.0.0] — 2026-07-17
 

@@ -29,8 +29,9 @@ The authoritative Turnkey TypeScript SDK is
 
 ## Status and distribution
 
-Version `1.0.0` is the first stable release of the documented supported API
-surface. Packages are published to **GitHub Packages only**; this repository
+Version `1.0.0` was the first stable release of the documented supported API
+surface; the current release line is 2.x (see
+[`CHANGELOG.md`](./CHANGELOG.md)). Packages are published to **GitHub Packages only**; this repository
 does not publish to nuget.org. The GitHub Packages entry is intentionally
 private, so consumers need both package access and authentication with
 `read:packages`. GitHub Releases and CI runs do not attach downloadable
@@ -89,7 +90,7 @@ Set `KYUZAN_GH_USER` and a classic GitHub PAT with `read:packages`, then add
 the desired published version:
 
 ```bash
-dotnet add package KyuzanInc.Turnkey.Sdk --version 1.0.0
+dotnet add package KyuzanInc.Turnkey.Sdk --version 2.1.0
 ```
 
 See [`docs/release-process.md`](./docs/release-process.md) for consumer access

@@ -353,12 +353,16 @@ jobs:
           fi
 
           # Locate the single existing open issue (idempotent).
+          # Match the whole title: a title search also matches another pinned
+          # version of the same package (turnkey-crypto-2.8.8 and
+          # turnkey-crypto-2.15.0 share a prefix).
           EXISTING=$(gh issue list \
             --state open \
             --label "$DRIFT_LABEL" \
-            --search "in:title $PACKAGE" \
-            --json number \
-            --jq '.[0].number // empty')
+            --limit 200 \
+            --json number,title \
+            | jq -r --arg title "Upstream drift: $PACKAGE" \
+              'map(select(.title == $title)) | .[0].number // empty')
 
           if [[ "$DRIFT_COUNT" -gt 0 ]]; then
             if [[ -n "$EXISTING" ]]; then

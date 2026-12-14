@@ -414,6 +414,93 @@ namespace Turnkey.Tests
             ((Action)(() => Crypto.EncryptOtpCodeToBundle("1", "{}", null!))).Should().Throw<ArgumentNullException>();
         }
 
+        [Theory]
+        [InlineData("not+base64url")]
+        [InlineData("bm90IGpzb24")]
+        [InlineData("_w")]
+        public void VerifyOtpVerificationToken_MalformedHeaderSegment_ThrowsInvalidOperation(string header)
+        {
+            Action act = () => Crypto.VerifyOtpVerificationToken(header + ".e30.AAAA", TestPublicKeyHex);
+
+            act.Should().Throw<InvalidOperationException>()
+                .WithMessage("invalid JWT: header segment is not base64url UTF-8 JSON");
+        }
+
+        [Fact]
+        public void VerifyOtpVerificationToken_SignatureNotBase64Url_Throws()
+        {
+            string jwt = B64Url("{\"alg\":\"ES256\",\"typ\":\"JWT\"}") + "." + B64Url("{}") + ".abc+def/";
+
+            Action act = () => Crypto.VerifyOtpVerificationToken(jwt, TestPublicKeyHex);
+
+            act.Should().Throw<InvalidOperationException>()
+                .WithMessage("OTP verification token signature is invalid");
+        }
+
+        [Fact]
+        public void VerifyOtpVerificationToken_PayloadNotUtf8_Throws()
+        {
+            string jwt = SignTestTokenSegments(B64Url("{\"alg\":\"ES256\",\"typ\":\"JWT\"}"), "_w");
+
+            Action act = () => Crypto.VerifyOtpVerificationToken(jwt, TestPublicKeyHex);
+
+            act.Should().Throw<InvalidOperationException>()
+                .WithMessage("invalid JWT: payload segment is not canonical base64url UTF-8");
+        }
+
+        [Fact]
+        public void VerifyOtpVerificationToken_PayloadNotJson_Throws()
+        {
+            string jwt = SignTestToken("{\"alg\":\"ES256\",\"typ\":\"JWT\"}", "not json");
+
+            Action act = () => Crypto.VerifyOtpVerificationToken(jwt, TestPublicKeyHex);
+
+            act.Should().Throw<InvalidOperationException>()
+                .WithMessage("invalid JWT: payload is not valid JSON");
+        }
+
+        [Fact]
+        public void EncryptOtpCodeToBundle_BundleNotJson_ThrowsJsonException()
+        {
+            Action act = () => Crypto.EncryptOtpCodeToBundle("123456", "not json", "02ab");
+
+            act.Should().Throw<JsonException>();
+        }
+
+        // The cases are built here because xunit replaces a lone surrogate in
+        // InlineData with U+FFFD.
+        [Theory]
+        [InlineData(0, "otpCode")]
+        [InlineData(1, "otpCode")]
+        [InlineData(2, "publicKey")]
+        public void EncryptOtpCodeToBundle_UnpairedSurrogate_Throws(int scenario, string parameterName)
+        {
+            string high = ((char)0xD800).ToString();
+            string low = ((char)0xDC00).ToString();
+            string otpCode = scenario == 0 ? high + "x" : scenario == 1 ? "12" + low + "34" : "123456";
+            string publicKey = scenario == 2 ? "02ab" + high : "02ab";
+
+            Action act = () => Crypto.EncryptOtpCodeToBundle(otpCode, "{}", publicKey);
+
+            act.Should().ThrowExactly<ArgumentException>()
+                .WithMessage("*unpaired surrogate*")
+                .Which.ParamName.Should().Be(parameterName);
+        }
+
+        [Fact]
+        public void EncryptOtpCodeToBundle_SurrogatePair_IsKept()
+        {
+            var tlsFetcher = new TestP256Signer();
+            var target = Crypto.GenerateP256KeyPair();
+            string bundle = tlsFetcher.SignTargetBundle(TargetData(target.PublicKeyUncompressed));
+            string otpCode = "12" + char.ConvertFromUtf32(0x1F600) + "34";
+
+            string encrypted = Crypto.EncryptOtpCodeToBundle(otpCode, bundle, "02ab", tlsFetcher.PublicKeyHex);
+
+            using var plain = JsonDocument.Parse(DecryptBundle(encrypted, target.PrivateKey));
+            plain.RootElement.GetProperty("otp_code").GetString().Should().Be(otpCode);
+        }
+
         [Fact]
         public void Constants_TlsFetcherKey_IsTheUpstreamValue()
         {
@@ -439,7 +526,12 @@ namespace Turnkey.Tests
         /// </summary>
         private static string SignTestToken(string headerJson, string payloadJson)
         {
-            string signingInput = B64Url(headerJson) + "." + B64Url(payloadJson);
+            return SignTestTokenSegments(B64Url(headerJson), B64Url(payloadJson));
+        }
+
+        private static string SignTestTokenSegments(string headerB64, string payloadB64)
+        {
+            string signingInput = headerB64 + "." + payloadB64;
             byte[] digest;
             using (var sha256 = System.Security.Cryptography.SHA256.Create())
             {

@@ -292,7 +292,7 @@ namespace Turnkey
         // corresponding Stamp* call rejects it. A new field — or a whole new
         // wire DTO — fails that test instead of silently bypassing this gate.
 
-        private static void RequireWellFormedUtf16(string value, string memberName, string parameterName)
+        internal static void RequireWellFormedUtf16(string value, string memberName, string parameterName)
         {
             if (value == null)
             {

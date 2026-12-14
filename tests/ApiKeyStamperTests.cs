@@ -543,8 +543,12 @@ namespace Turnkey.Tests
         public void Sign_NullPayload_Throws()
         {
             var stamper = new ApiKeyStamper(FixturePublicKey, FixturePrivateKey);
-            Action act = () => stamper.Sign(null!, SignatureFormat.Raw);
-            act.Should().Throw<ArgumentNullException>();
+            foreach (var format in new[] { SignatureFormat.Raw, SignatureFormat.Der })
+            {
+                Action act = () => stamper.Sign(null!, format);
+                act.Should().Throw<ArgumentNullException>()
+                    .Which.ParamName.Should().Be("payload");
+            }
         }
 
         // ============================================================

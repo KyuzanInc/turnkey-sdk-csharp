@@ -216,6 +216,8 @@ namespace Turnkey
         /// <exception cref="ArgumentOutOfRangeException"><paramref name="format"/> is not a defined value.</exception>
         public string Sign(string payload, SignatureFormat format)
         {
+            if (payload == null) throw new ArgumentNullException(nameof(payload));
+
             switch (format)
             {
                 case SignatureFormat.Raw:

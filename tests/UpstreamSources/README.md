@@ -12,6 +12,10 @@ Each package directory contains:
 - `ts-source/` — TypeScript source at the pinned Git commit;
 - `package.json` — metadata from the corresponding published npm package.
 
+The supplementary pins (`turnkey-crypto-2.15.0` and
+`turnkey-api-key-stamper-0.6.21`) keep a subset of upstream `src/`, listed in
+[ADR-0006](../../docs/adr/0006-supplementary-feature-pins.md).
+
 `package-checksums.txt` records the controlling npm tarball hashes.
 `source-file-checksums.txt` records every retained TypeScript source byte.
 
