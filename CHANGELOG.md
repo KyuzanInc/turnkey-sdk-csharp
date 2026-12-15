@@ -7,12 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.0] — 2026-12-15
+
 ### Added
 
 - `Crypto.EncryptOtpCodeToBundle`, `Crypto.VerifyOtpVerificationToken`,
   `Crypto.VerificationTokenClaims` and
   `Crypto.Constants.PRODUCTION_TLS_FETCHER_SIGN_PUBLIC_KEY`, ported from
-  `@turnkey/crypto@2.15.0` for Turnkey's encrypted email OTP flow.
+  `@turnkey/crypto@2.15.0` for Turnkey's encrypted email OTP flow (#49).
   `EncryptOtpCodeToBundle` accepts only a target bundle whose
   `enclaveQuorumPublic` equals the TLS fetcher key.
 - An overload `VerifyOtpVerificationToken(jwt, checkExpiry, ...)` that can skip
@@ -25,17 +27,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of upstream `src/`, listed in ADR-0006.
 - `EncryptOtpCodeToBundle` throws `ArgumentException` for a code or public key
   with an unpaired surrogate, and `JsonException` for a target bundle string
-  with one.
+  with one (#49, #50).
 
 ### Changed
 
 - `SECURITY.md` now supports the latest stable `2.x` line; `1.x` receives no
-  further fixes.
+  further fixes (#50).
 
 ### Fixed
 
 - The upstream drift workflow matches an existing drift issue by its exact
-  title, so two pinned versions of one package cannot share an issue.
+  title, so two pinned versions of one package cannot share an issue (#49).
 
 ## [2.0.0] — 2026-07-24
 
