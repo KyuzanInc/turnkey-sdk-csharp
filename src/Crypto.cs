@@ -1466,7 +1466,10 @@ namespace Turnkey
         /// <paramref name="otpCode"/> or <paramref name="publicKey"/> has an
         /// unpaired surrogate (ill-formed UTF-16).
         /// </exception>
-        /// <exception cref="JsonException">The bundle or its signed data is not valid JSON.</exception>
+        /// <exception cref="JsonException">
+        /// The bundle or its signed data is not valid JSON, including a bundle
+        /// string with an unpaired surrogate (ill-formed UTF-16).
+        /// </exception>
         /// <exception cref="InvalidOperationException">
         /// The bundle is not signed by the expected key, its signature does not
         /// verify, or its signed data has no <c>targetPublic</c>.
@@ -1484,8 +1487,21 @@ namespace Turnkey
             // System.Text.Json replaces it with U+FFFD, so the enclave would
             // receive a different code. Reject it up front, as Http does for
             // signed request bodies.
-            Http.RequireWellFormedUtf16(otpCode, "otpCode", nameof(otpCode));
-            Http.RequireWellFormedUtf16(publicKey, "publicKey", nameof(publicKey));
+            RequireWellFormedOtpInput(otpCode, nameof(otpCode));
+            RequireWellFormedOtpInput(publicKey, nameof(publicKey));
+
+            // A JSON decoder that keeps "\ud800" as a lone surrogate (some
+            // Unity decoders and Newtonsoft do) can hand us a bundle string
+            // that JsonDocument.Parse rejects with an ArgumentException. That
+            // is a bad bundle, not a bad argument from the caller, so report
+            // it as the documented JsonException.
+            int bundleSurrogate = Http.IndexOfUnpairedSurrogate(otpEncryptionTargetBundle);
+            if (bundleSurrogate >= 0)
+            {
+                throw new JsonException(
+                    "OTP encryption target bundle is not valid JSON: it has an "
+                    + "unpaired surrogate (ill-formed UTF-16) at index " + bundleSurrogate + ".");
+            }
 
             // Upstream order, exactly:
             //   1. JSON.parse(otpEncryptionTargetBundle)
@@ -1525,8 +1541,11 @@ namespace Turnkey
             var targetKeyBuf = Encoding.Uint8ArrayFromHexString(targetPublic!);
 
             // JSON.stringify({ otp_code: otpCode, public_key: publicKey }):
-            // this key order, no whitespace, JS-compatible escaping (unpaired
-            // surrogates were rejected above, so the two never differ).
+            // this key order, no whitespace, and escaping that parses back to
+            // the same values. The bytes can differ: astral-plane characters
+            // and U+2028/U+2029 are escaped here, while JSON.stringify writes
+            // them raw (see TurnkeyJsonContext.cs). Unpaired surrogates, the
+            // one lossy case, were rejected above.
             //
             // Utf8JsonWriter writes straight into this buffer, so no copy is left
             // behind for values that need no JSON escaping, such as an OTP code
@@ -1568,6 +1587,25 @@ namespace Turnkey
                     CryptographicOperations.ZeroMemory(plainTextBuf);
                 }
             }
+        }
+
+        // The shared Http gate says "cannot sign a request", which is wrong
+        // here: this method signs nothing and sends nothing.
+        private static void RequireWellFormedOtpInput(string value, string parameterName)
+        {
+            int index = Http.IndexOfUnpairedSurrogate(value);
+            if (index < 0)
+            {
+                return;
+            }
+
+            // The value is not echoed: it is an OTP code or a session key.
+            throw new ArgumentException(
+                "cannot encrypt an OTP code bundle containing ill-formed UTF-16: "
+                + parameterName + " has an unpaired surrogate at index " + index
+                + ". System.Text.Json would replace it with U+FFFD, so the "
+                + "enclave would not receive the value supplied.",
+                parameterName);
         }
 
         /// <summary>

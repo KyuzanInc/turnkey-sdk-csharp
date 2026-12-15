@@ -8,9 +8,11 @@
 #   - This workflow is NOT a main-branch CI gate. It can never block
 #     a PR. Drift surfaces only as a GitHub issue.
 #   - Issue creation is idempotent: at most ONE open issue with the
-#     `upstream-drift` label and the package name in the title. A
-#     re-detected drift updates the body and posts a re-detection
-#     comment instead of opening a duplicate.
+#     `upstream-drift` label whose title is exactly
+#     `Upstream drift: <package>`. A re-detected drift updates the body
+#     and posts a re-detection comment instead of opening a duplicate.
+#     Do not edit that title: an issue whose title no longer matches is
+#     not found, so the next run opens a duplicate and never closes it.
 #
 # Manual trigger via workflow_dispatch is supported so reviewers can
 # re-run after re-pinning without waiting for the next cron tick.
@@ -307,7 +309,8 @@ jobs:
 
       # Idempotent issue handling:
       #   - Search for an open issue labelled `upstream-drift` whose
-      #     title contains the package name.
+      #     title is exactly `Upstream drift: <package>` (an edited
+      #     title is not matched).
       #   - If found: edit the body to the latest report and add a
       #     re-detection comment with the timestamp.
       #   - If not found: open a new issue.
@@ -349,6 +352,8 @@ jobs:
               echo "## Re-pin procedure"
               echo ""
               echo "See \`docs/compatibility/upstream-pins.md\` (\"Re-pinning procedure\")."
+              echo ""
+              echo "Keep this issue's title as is: the workflow finds this issue by its exact title."
             } > "$BODY_FILE"
           fi
 

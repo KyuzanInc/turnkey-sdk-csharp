@@ -2,14 +2,16 @@
 
 ## Supported versions
 
-Security fixes are provided for the latest stable `1.x` release line.
-Prerelease versions and versions older than `1.0.0` are not supported after
-the stable release is available.
+Security fixes are provided for the latest stable `2.x` release line.
+`2.0.0` changed the public API (see [`CHANGELOG.md`](./CHANGELOG.md)), and the
+`1.x` line receives no further fixes: upgrade to the latest `2.x` release.
+Prerelease versions and versions older than `1.0.0` are not supported.
 
 | Version | Supported |
 |---|---|
-| Latest stable `1.x` | Yes |
-| Older `1.x` | No |
+| Latest stable `2.x` | Yes |
+| Older `2.x` | No |
+| `1.x` | No |
 | `< 1.0.0` | No |
 
 ## Reporting a vulnerability

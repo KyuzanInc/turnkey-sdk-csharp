@@ -24,7 +24,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   checksums, drift monitoring and coverage-map rows. Each snapshot is a subset
   of upstream `src/`, listed in ADR-0006.
 - `EncryptOtpCodeToBundle` throws `ArgumentException` for a code or public key
-  with an unpaired surrogate.
+  with an unpaired surrogate, and `JsonException` for a target bundle string
+  with one.
+
+### Changed
+
+- `SECURITY.md` now supports the latest stable `2.x` line; `1.x` receives no
+  further fixes.
 
 ### Fixed
 
