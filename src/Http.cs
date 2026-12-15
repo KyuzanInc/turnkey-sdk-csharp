@@ -294,9 +294,32 @@ namespace Turnkey
 
         internal static void RequireWellFormedUtf16(string value, string memberName, string parameterName)
         {
-            if (value == null)
+            int index = IndexOfUnpairedSurrogate(value);
+            if (index < 0)
             {
                 return;
+            }
+
+            // The offending value is not echoed: these members are
+            // caller-controlled and may carry sensitive material.
+            throw new ArgumentException(
+                "cannot sign a request containing ill-formed UTF-16: " + memberName
+                + " has an unpaired surrogate at index " + index
+                + ". System.Text.Json would replace it with U+FFFD, so the "
+                + "signed body would not match the value supplied.",
+                parameterName);
+        }
+
+        /// <summary>
+        /// Index of the first unpaired surrogate in <paramref name="value"/>,
+        /// or -1 when the string is well-formed UTF-16 (or null). Surrogate
+        /// pairs are well-formed and are skipped.
+        /// </summary>
+        internal static int IndexOfUnpairedSurrogate(string? value)
+        {
+            if (value == null)
+            {
+                return -1;
             }
 
             for (int i = 0; i < value.Length; i++)
@@ -315,15 +338,10 @@ namespace Turnkey
                     continue;
                 }
 
-                // The offending value is not echoed: these members are
-                // caller-controlled and may carry sensitive material.
-                throw new ArgumentException(
-                    "cannot sign a request containing ill-formed UTF-16: " + memberName
-                    + " has an unpaired surrogate at index " + i
-                    + ". System.Text.Json would replace it with U+FFFD, so the "
-                    + "signed body would not match the value supplied.",
-                    parameterName);
+                return i;
             }
+
+            return -1;
         }
 
         private static void ValidateWireStrings(InitImportPrivateKeyRequestBody body)

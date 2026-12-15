@@ -482,9 +482,35 @@ namespace Turnkey.Tests
 
             Action act = () => Crypto.EncryptOtpCodeToBundle(otpCode, "{}", publicKey);
 
-            act.Should().ThrowExactly<ArgumentException>()
-                .WithMessage("*unpaired surrogate*")
-                .Which.ParamName.Should().Be(parameterName);
+            var thrown = act.Should().ThrowExactly<ArgumentException>()
+                .WithMessage("cannot encrypt an OTP code bundle containing ill-formed UTF-16: "
+                    + parameterName + " has an unpaired surrogate at index *")
+                .Which;
+            thrown.ParamName.Should().Be(parameterName);
+            thrown.Message.Should().NotContain("sign");
+        }
+
+        // A JSON decoder that keeps "\ud800" as a lone surrogate can hand the
+        // caller a bundle string that JsonDocument.Parse would reject with an
+        // undocumented ArgumentException.
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        public void EncryptOtpCodeToBundle_BundleWithUnpairedSurrogate_ThrowsJsonException(int scenario)
+        {
+            var tlsFetcher = new TestP256Signer();
+            var target = Crypto.GenerateP256KeyPair();
+            string bundle = tlsFetcher.SignTargetBundle(TargetData(target.PublicKeyUncompressed));
+            string lone = ((char)(scenario == 0 ? 0xD800 : 0xDC00)).ToString();
+            // Inside a JSON string value and between tokens.
+            string poisoned = scenario == 0
+                ? bundle.Insert(bundle.IndexOf("\"data\":\"", StringComparison.Ordinal) + 8, lone)
+                : lone + bundle;
+
+            Action act = () => Crypto.EncryptOtpCodeToBundle("123456", poisoned, "02ab", tlsFetcher.PublicKeyHex);
+
+            act.Should().ThrowExactly<JsonException>()
+                .WithMessage("OTP encryption target bundle is not valid JSON: it has an unpaired surrogate*");
         }
 
         [Fact]
