@@ -7,6 +7,8 @@ MANIFEST="$REPO_ROOT/tests/UpstreamSources/source-file-checksums.txt"
 PACKAGE_MANIFEST="$REPO_ROOT/tests/UpstreamSources/package-checksums.txt"
 EXPECTED_PACKAGES=(
   "turnkey-api-key-stamper-0.5.0"
+  "turnkey-api-key-stamper-0.6.21"
+  "turnkey-crypto-2.15.0"
   "turnkey-crypto-2.8.8"
   "turnkey-encoding-0.6.0"
   "turnkey-http-3.16.0"

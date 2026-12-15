@@ -41,6 +41,24 @@ jobs:
             tarball_dir: packages/crypto
             npm_package: "@turnkey/crypto"
             npm_version: "2.8.8"
+          # Supplementary feature pins (docs/adr/0006-supplementary-feature-pins.md).
+          # Upstream published 2.15.0 / 0.6.21 without a Git tag, so
+          # git_tag_sha is the release commit ("build: release sdk") that set
+          # both versions.
+          - package: turnkey-crypto-2.15.0
+            owner: tkhq
+            repo: sdk
+            git_tag_sha: b7d76976fba67e4345e5a68042d567f2a2b6df16
+            tarball_dir: packages/crypto
+            npm_package: "@turnkey/crypto"
+            npm_version: "2.15.0"
+          - package: turnkey-api-key-stamper-0.6.21
+            owner: tkhq
+            repo: sdk
+            git_tag_sha: b7d76976fba67e4345e5a68042d567f2a2b6df16
+            tarball_dir: packages/api-key-stamper
+            npm_package: "@turnkey/api-key-stamper"
+            npm_version: "0.6.21"
           - package: turnkey-http-3.16.0
             owner: tkhq
             repo: sdk
@@ -335,12 +353,16 @@ jobs:
           fi
 
           # Locate the single existing open issue (idempotent).
+          # Match the whole title: a title search also matches another pinned
+          # version of the same package (turnkey-crypto-2.8.8 and
+          # turnkey-crypto-2.15.0 share a prefix).
           EXISTING=$(gh issue list \
             --state open \
             --label "$DRIFT_LABEL" \
-            --search "in:title $PACKAGE" \
-            --json number \
-            --jq '.[0].number // empty')
+            --limit 200 \
+            --json number,title \
+            | jq -r --arg title "Upstream drift: $PACKAGE" \
+              'map(select(.title == $title)) | .[0].number // empty')
 
           if [[ "$DRIFT_COUNT" -gt 0 ]]; then
             if [[ -n "$EXISTING" ]]; then

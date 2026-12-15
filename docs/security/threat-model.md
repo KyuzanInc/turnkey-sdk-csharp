@@ -52,6 +52,7 @@ Caller code ──► turnkey-sdk-csharp ──► HTTPS Turnkey API
 | T-10 | Test fixtures contain real org credentials | Only public upstream test vectors are retained and labeled; OSS-readiness scans review credential-shaped content. |
 | T-11 | CI logs include signed payloads or live credentials | CI uses committed public/de-identified fixtures, does not inject live Turnkey credentials, and does not echo generated payloads. |
 | T-12 | A future live-backend test leaks its test-org credentials | No live-backend harness is currently committed. Any future E2E path must use a separate manually triggered workflow, a protected environment, and sanitized logging. |
+| T-14 | An email OTP target bundle or verification token from someone other than Turnkey makes the client encrypt its OTP code to an attacker's key, or accept a token for another account | `EncryptOtpCodeToBundle` requires `enclaveQuorumPublic` to equal the pinned TLS fetcher key exactly (the signer rotation set never applies) and checks its DER signature before encrypting. `VerifyOtpVerificationToken` pins `alg = ES256` and `typ = JWT` and verifies the raw ES256 signature with the same key. The helper returns `contact` and `public_key`; the login flow must compare them with the email and the session key, which this library does not know. By default the helper rejects a token whose `exp` (milliseconds) is in the past, as upstream does. With `checkExpiry: false` an expired token passes, so every server that accepts the token must check `exp`. `EncryptOtpCodeToBundle` rejects a code or key with an unpaired surrogate. |
 | T-13 | Sensitive material (private keys, HKDF PRKs, HPKE shared secrets, AES keys, decrypted mnemonics) stays resident in process memory longer than necessary, widening the window for memory-disclosure attacks (core dumps, swap, debugger attach) | Partial: derivation and signing paths explicitly clear `byte[]` buffers holding these values after use, shortening exposure windows and reducing the number of live copies. This reduces, but does not eliminate, residency — see "Things this SDK does NOT do." |
 
 ## Things this SDK does NOT do
@@ -63,7 +64,9 @@ Caller code ──► turnkey-sdk-csharp ──► HTTPS Turnkey API
 - Does not handle WebAuthn / passkey stamping (outside the supported `1.0.0`
   API surface).
 - Does not handle Google OAuth, OTP, or any higher-level identity flow.
-  Those belong to the consuming application.
+  Those belong to the consuming application. The email OTP helpers are
+  cryptographic building blocks; the API calls, the session key pair and the
+  checks of the token's `contact` and `public_key` belong to the caller.
 - Does not guarantee secrets are erased from memory. .NET `string` is
   immutable and cannot be zeroed in place, and the .NET GC is compacting: it
   may relocate (copy) a `byte[]` during collection before any explicit clear

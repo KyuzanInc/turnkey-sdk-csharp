@@ -17,6 +17,11 @@ supported subset of explicitly pinned Turnkey TypeScript packages:
 | `@turnkey/api-key-stamper` | 0.5.0 |
 | `@turnkey/encoding` | 0.6.0 |
 
+The email OTP helpers come from `@turnkey/crypto` 2.15.0 and the raw signature
+format from `@turnkey/api-key-stamper` 0.6.21. Only those subsets follow the
+newer versions; see the supplementary pins in
+[`docs/compatibility/upstream-pins.md`](./docs/compatibility/upstream-pins.md).
+
 Exact npm tarball checksums and Git commits are documented in
 [`docs/compatibility/upstream-pins.md`](./docs/compatibility/upstream-pins.md).
 The authoritative Turnkey TypeScript SDK is
@@ -24,8 +29,9 @@ The authoritative Turnkey TypeScript SDK is
 
 ## Status and distribution
 
-Version `1.0.0` is the first stable release of the documented supported API
-surface. Packages are published to **GitHub Packages only**; this repository
+Version `1.0.0` was the first stable release of the documented supported API
+surface; the current release line is 2.x (see
+[`CHANGELOG.md`](./CHANGELOG.md)). Packages are published to **GitHub Packages only**; this repository
 does not publish to nuget.org. The GitHub Packages entry is intentionally
 private, so consumers need both package access and authentication with
 `read:packages`. GitHub Releases and CI runs do not attach downloadable
@@ -42,10 +48,11 @@ The supported API boundary and known verification gaps are explicit in:
 - `Turnkey.Encoding`: hexadecimal, base64url, base58, base58check, UTF-8, and
   point-encoding helpers.
 - `Turnkey.Crypto`: P-256 key generation, HPKE, HKDF, credential-bundle
-  decrypt, import-bundle encrypt, export-bundle decrypt, and session-JWT
-  signature verification.
+  decrypt, import-bundle encrypt, export-bundle decrypt, session-JWT
+  signature verification, and the email OTP helpers (OTP code encryption and
+  verification-token checks).
 - `Turnkey.ApiKeyStamper`: deterministic P-256 API-key stamps for the
-  `X-Stamp` header.
+  `X-Stamp` header, and signatures in DER or raw `r || s` format.
 - `Turnkey.Http`: typed signed-request builders for the supported Turnkey
   activity endpoints.
 
@@ -83,7 +90,7 @@ Set `KYUZAN_GH_USER` and a classic GitHub PAT with `read:packages`, then add
 the desired published version:
 
 ```bash
-dotnet add package KyuzanInc.Turnkey.Sdk --version 1.0.0
+dotnet add package KyuzanInc.Turnkey.Sdk --version 2.1.0
 ```
 
 See [`docs/release-process.md`](./docs/release-process.md) for consumer access

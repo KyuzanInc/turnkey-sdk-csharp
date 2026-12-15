@@ -14,6 +14,14 @@ ca96d4ec32842d22677bd6b62b4f1b3669054de818ac6d4f0c9a38829dec8846  tests/Upstream
 4a1f2c38a12f0db96dfddec717d22140e7ac3bd8abdb03ef96a7c5d50a7aa792  tests/UpstreamSources/turnkey-api-key-stamper-0.5.0/ts-source/tink/elliptic_curves.ts
 65e38a27c549a776b5e43d5052b5c6321d6f165a9bc2f31776ba356c0203fb60  tests/UpstreamSources/turnkey-api-key-stamper-0.5.0/ts-source/utils.ts
 eb208d611768558a8463accad41c83b8b2b1b958228dfda24ac01de348e4674b  tests/UpstreamSources/turnkey-api-key-stamper-0.5.0/ts-source/webcrypto.ts
+93535331a64a19735362c2b77bed841df3fa73ad2578e6ce46655f706a6315ba  tests/UpstreamSources/turnkey-api-key-stamper-0.6.21/package.json
+66384cb1d3c5ceb5969aca20f804d2f844983d090d38a3f27934a994fd595c2b  tests/UpstreamSources/turnkey-api-key-stamper-0.6.21/ts-source/index.ts
+5ab492a122cae806a8f23988d4e83181cdd058dc341b4ace515122ec9a8c9a9b  tests/UpstreamSources/turnkey-crypto-2.15.0/package.json
+4778d7ddf96dbbafab6bcc5a0d0586f9a9cf7159abc4af2040d95095103474ac  tests/UpstreamSources/turnkey-crypto-2.15.0/ts-source/__tests__/crypto-test.ts
+19f25fd587ed0bc35093a184040e93e88bc1fb3070203741693c0655ec0e2a60  tests/UpstreamSources/turnkey-crypto-2.15.0/ts-source/constants.ts
+32d477568b9c8a78b7f8bdfe6546746db0f048b50a0422c1a2c7c9cd05acdb66  tests/UpstreamSources/turnkey-crypto-2.15.0/ts-source/crypto.ts
+b304ba870a34ecf3df4fc85b826b96b51c2684545c8a9b7fd1454901e374423b  tests/UpstreamSources/turnkey-crypto-2.15.0/ts-source/index.ts
+78791291495a1412dde1f42a62b3d2b0360f7284909cb3183c1cafd96c642729  tests/UpstreamSources/turnkey-crypto-2.15.0/ts-source/turnkey.ts
 2f68f7a62e7fcc3348ce37aa8e8e92cc1f3e8912b254a6ef8e7a78a90503e4ff  tests/UpstreamSources/turnkey-crypto-2.8.8/package.json
 de1ccbcbeb4ec17d8a990e8e4b7b77936398222a529d76ad01dd811fc27c6ed0  tests/UpstreamSources/turnkey-crypto-2.8.8/ts-source/__tests__/crypto-test.ts
 2a9eb612b48c4f117954a88a691335addc6a516bba0f5d2b61cebe9735073dea  tests/UpstreamSources/turnkey-crypto-2.8.8/ts-source/__tests__/proof-tests.ts

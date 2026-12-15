@@ -435,6 +435,123 @@ namespace Turnkey.Tests
         }
 
         // ============================================================
+        // Sign(payload, SignatureFormat) — @turnkey/api-key-stamper@0.6.21
+        // ============================================================
+        //
+        // Upstream 0.6.21 has no test for SignatureFormat.Raw. Upstream Raw is
+        // fromDerSignature(der): the DER signature's r and s, each left-padded
+        // to 32 bytes. These tests pin that relationship to the DER form this
+        // port already verifies against the pinned upstream fixture.
+
+        [Fact]
+        public void Sign_Raw_Is64BytesOfRThenSFromTheDerSignature()
+        {
+            var stamper = new ApiKeyStamper(FixturePublicKey, FixturePrivateKey);
+            const string payload = "hello from TKHQ!";
+
+            string raw = stamper.Sign(payload, SignatureFormat.Raw);
+            string der = stamper.Sign(payload, SignatureFormat.Der);
+
+            raw.Should().MatchRegex("^[0-9a-f]{128}$");
+            var (r, s) = ParseDerEcdsa(HexToBytes(der));
+            raw.Should().Be(
+                Encoding.Uint8ArrayToHexString(Org.BouncyCastle.Utilities.BigIntegers.AsUnsignedByteArray(32, r))
+                + Encoding.Uint8ArrayToHexString(Org.BouncyCastle.Utilities.BigIntegers.AsUnsignedByteArray(32, s)));
+        }
+
+        [Fact]
+        public void Sign_Raw_VerifiesAgainstThePublicKey()
+        {
+            var stamper = new ApiKeyStamper(FixturePublicKey, FixturePrivateKey);
+            // The client-signature message of the email OTP login flow.
+            const string message =
+                "{\"login\":{\"publicKey\":\"" + FixturePublicKey + "\"},\"tokenId\":\"test-id\",\"type\":\"USAGE_TYPE_LOGIN\"}";
+
+            byte[] raw = HexToBytes(stamper.Sign(message, SignatureFormat.Raw));
+
+            var r = new BigInteger(1, raw, 0, 32);
+            var s = new BigInteger(1, raw, 32, 32);
+            AssertSignatureVerifies(FixturePublicKey, message,
+                new DerSequence(new DerInteger(r), new DerInteger(s)).GetDerEncoded());
+        }
+
+        [Fact]
+        public void Sign_Raw_IsLowS()
+        {
+            var stamper = new ApiKeyStamper(FixturePublicKey, FixturePrivateKey);
+            var n = ECNamedCurveTable.GetByName(CryptoConstants.CURVE_NAME).N;
+
+            for (int i = 0; i < 32; i++)
+            {
+                byte[] raw = HexToBytes(stamper.Sign("payload-" + i, SignatureFormat.Raw));
+                new BigInteger(1, raw, 32, 32).CompareTo(n.ShiftRight(1)).Should().BeLessOrEqualTo(0);
+            }
+        }
+
+        [Fact]
+        public void Sign_Raw_PadsShortRAndSTo32Bytes()
+        {
+            // Deterministic search for a payload whose r or s is shorter than
+            // 32 bytes (about 1 in 128 per payload), so the padding path runs.
+            var stamper = new ApiKeyStamper(FixturePublicKey, FixturePrivateKey);
+            string? found = null;
+            for (int i = 0; i < 5000 && found == null; i++)
+            {
+                string payload = "pad-search-" + i;
+                var (r, s) = ParseDerEcdsa(HexToBytes(stamper.SignWithApiKey(payload)));
+                if (r.BitLength <= 248 || s.BitLength <= 248)
+                {
+                    found = payload;
+                }
+            }
+            found.Should().NotBeNull("the search space must contain a short r or s");
+
+            string raw = stamper.Sign(found!, SignatureFormat.Raw);
+            raw.Should().HaveLength(128);
+            byte[] rawBytes = HexToBytes(raw);
+            AssertSignatureVerifies(FixturePublicKey, found!,
+                new DerSequence(
+                    new DerInteger(new BigInteger(1, rawBytes, 0, 32)),
+                    new DerInteger(new BigInteger(1, rawBytes, 32, 32))).GetDerEncoded());
+        }
+
+        [Fact]
+        public void Sign_Der_EqualsSignWithApiKey()
+        {
+            var stamper = new ApiKeyStamper(FixturePublicKey, FixturePrivateKey);
+            stamper.Sign("payload", SignatureFormat.Der).Should().Be(stamper.SignWithApiKey("payload"));
+        }
+
+        [Fact]
+        public void Sign_UndefinedFormat_Throws()
+        {
+            var stamper = new ApiKeyStamper(FixturePublicKey, FixturePrivateKey);
+            Action act = () => stamper.Sign("payload", (SignatureFormat)99);
+            act.Should().Throw<ArgumentOutOfRangeException>().WithMessage("*Unsupported signature format*");
+        }
+
+        [Fact]
+        public void Sign_Raw_ValidatesTheKeyPairLikeSignWithApiKey()
+        {
+            var stamper = new ApiKeyStamper(
+                "03" + FixturePublicKey.Substring(2), FixturePrivateKey);
+            Action act = () => stamper.Sign("payload", SignatureFormat.Raw);
+            act.Should().Throw<InvalidOperationException>().WithMessage("Bad API key*");
+        }
+
+        [Fact]
+        public void Sign_NullPayload_Throws()
+        {
+            var stamper = new ApiKeyStamper(FixturePublicKey, FixturePrivateKey);
+            foreach (var format in new[] { SignatureFormat.Raw, SignatureFormat.Der })
+            {
+                Action act = () => stamper.Sign(null!, format);
+                act.Should().Throw<ArgumentNullException>()
+                    .Which.ParamName.Should().Be("payload");
+            }
+        }
+
+        // ============================================================
         // Helpers
         // ============================================================
 

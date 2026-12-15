@@ -28,6 +28,19 @@
 //   - C# explicitly normalizes to low-S. The pinned upstream PureJS fixture
 //     emits the equivalent high-S form for the retained vector, so signature
 //     byte identity is not claimed; r and s ↔ (n - s) are verified in tests.
+//
+// Raw signature format, ported from @turnkey/api-key-stamper@0.6.21
+// (supplementary pin, see docs/adr/0006-supplementary-feature-pins.md):
+//
+// Upstream snapshot:
+//   tests/UpstreamSources/turnkey-api-key-stamper-0.6.21/
+//
+// Files covered:
+//   ts-source/index.ts (subset)       -> SignatureFormat enum /
+//                                         ApiKeyStamper.Sign(payload, format)
+//   Upstream Raw is fromDerSignature(signWithApiKey(...)): the same signature
+//   as the DER form, written as 32-byte r || 32-byte s hex. This port builds
+//   the raw bytes from (r, s) directly instead of re-parsing its own DER.
 
 using System;
 using System.IO;
@@ -41,8 +54,26 @@ using Org.BouncyCastle.Security;
 namespace Turnkey
 {
     /// <summary>
+    /// Output encoding of <see cref="ApiKeyStamper.Sign(string, SignatureFormat)"/>.
+    /// Mirrors upstream <c>SignatureFormat</c> in
+    /// <c>@turnkey/api-key-stamper@0.6.21</c>.
+    /// </summary>
+    public enum SignatureFormat
+    {
+        /// <summary>ASN.1 DER <c>SEQUENCE { r INTEGER, s INTEGER }</c>, hex encoded.</summary>
+        Der,
+
+        /// <summary>
+        /// 64 bytes, 32-byte big-endian <c>r</c> followed by 32-byte
+        /// big-endian <c>s</c>, hex encoded (128 characters).
+        /// </summary>
+        Raw,
+    }
+
+    /// <summary>
     /// Stamper for Turnkey API requests. Logical compatibility port of
-    /// <c>@turnkey/api-key-stamper</c> version 0.5.0.
+    /// <c>@turnkey/api-key-stamper</c> version 0.5.0, plus the raw signature
+    /// format of version 0.6.21.
     /// </summary>
     /// <remarks>
     /// <para><b>Runtime parity target:</b> this port mirrors upstream's
@@ -169,6 +200,43 @@ namespace Turnkey
         }
 
         /// <summary>
+        /// Sign <paramref name="payload"/> with the API key and return the
+        /// signature in <paramref name="format"/>. Equivalent to upstream
+        /// <c>ApiKeyStamper.sign(payload, format)</c> in
+        /// <c>@turnkey/api-key-stamper@0.6.21</c>.
+        /// </summary>
+        /// <remarks>
+        /// Both formats carry the same low-S signature over
+        /// <c>SHA-256(UTF-8 payload)</c> that <see cref="SignWithApiKey(string)"/>
+        /// produces. <see cref="SignatureFormat.Raw"/> is the form Turnkey
+        /// expects in a client signature, for example the login message of
+        /// the email OTP flow.
+        /// </remarks>
+        /// <exception cref="ArgumentNullException"><paramref name="payload"/> is null.</exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="format"/> is not a defined value.</exception>
+        public string Sign(string payload, SignatureFormat format)
+        {
+            if (payload == null) throw new ArgumentNullException(nameof(payload));
+
+            switch (format)
+            {
+                case SignatureFormat.Raw:
+                {
+                    BigInteger[] rs = SignRS(payload, out _);
+                    var raw = new byte[64];
+                    Org.BouncyCastle.Utilities.BigIntegers.AsUnsignedByteArray(rs[0], raw, 0, 32);
+                    Org.BouncyCastle.Utilities.BigIntegers.AsUnsignedByteArray(rs[1], raw, 32, 32);
+                    return Encoding.Uint8ArrayToHexString(raw);
+                }
+                case SignatureFormat.Der:
+                    return SignWithApiKey(payload, out _);
+                default:
+                    throw new ArgumentOutOfRangeException(
+                        nameof(format), "Unsupported signature format: " + format);
+            }
+        }
+
+        /// <summary>
         /// Core of <see cref="SignWithApiKey(string)"/>, additionally handing
         /// back the canonical lower-case hex of the public key derived from the
         /// configured private key so <see cref="Stamp(string)"/> can embed that
@@ -176,6 +244,17 @@ namespace Turnkey
         /// derived — and the decoded private key zeroed — exactly once per call.
         /// </summary>
         private string SignWithApiKey(string content, out string canonicalPublicKey)
+        {
+            BigInteger[] rs = SignRS(content, out canonicalPublicKey);
+            return EncodeDerSignatureHex(rs[0], rs[1]);
+        }
+
+        /// <summary>
+        /// Validates the configured key pair and returns the low-S
+        /// <c>(r, s)</c> of a deterministic ECDSA signature over
+        /// <c>SHA-256(content)</c>. Shared by every output format.
+        /// </summary>
+        private BigInteger[] SignRS(string content, out string canonicalPublicKey)
         {
             if (content == null) throw new ArgumentNullException(nameof(content));
 
@@ -250,7 +329,7 @@ namespace Turnkey
                     s = domainParams.N.Subtract(s);
                 }
 
-                return EncodeDerSignatureHex(r, s);
+                return new[] { r, s };
             }
             finally
             {

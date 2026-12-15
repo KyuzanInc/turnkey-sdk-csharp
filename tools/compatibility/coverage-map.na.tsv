@@ -51,6 +51,40 @@ tests/UpstreamSources/turnkey-crypto-2.8.8/ts-source/__tests__/crypto-test.ts:40
 tests/UpstreamSources/turnkey-crypto-2.8.8/ts-source/__tests__/crypto-test.ts:422	not-ported: fromDerSignature — invalid r INTEGER tag
 tests/UpstreamSources/turnkey-crypto-2.8.8/ts-source/__tests__/crypto-test.ts:439	not-ported: fromDerSignature — invalid s INTEGER tag
 
+# ---- supplementary pin turnkey-crypto-2.15.0 (email OTP subset only) ----
+# OTP verification-token tests are COVERED by tests/EmailOtpTests.cs. Every
+# other test in this file is either the same test as the base 2.8.8 pin or an
+# API outside the email OTP subset.
+tests/UpstreamSources/turnkey-crypto-2.15.0/ts-source/__tests__/crypto-test.ts:78	supplementary-pin: same upstream test as turnkey-crypto-2.8.8, mapped there; the 2.15.0 pin covers only the email OTP helpers
+tests/UpstreamSources/turnkey-crypto-2.15.0/ts-source/__tests__/crypto-test.ts:93	supplementary-pin: same upstream test as turnkey-crypto-2.8.8, mapped there; the 2.15.0 pin covers only the email OTP helpers
+tests/UpstreamSources/turnkey-crypto-2.15.0/ts-source/__tests__/crypto-test.ts:110	supplementary-pin: same upstream test as turnkey-crypto-2.8.8, mapped there; the 2.15.0 pin covers only the email OTP helpers
+tests/UpstreamSources/turnkey-crypto-2.15.0/ts-source/__tests__/crypto-test.ts:119	supplementary-pin: same upstream test as turnkey-crypto-2.8.8, mapped there; the 2.15.0 pin covers only the email OTP helpers
+tests/UpstreamSources/turnkey-crypto-2.15.0/ts-source/__tests__/crypto-test.ts:128	supplementary-pin: same upstream test as turnkey-crypto-2.8.8, mapped there; the 2.15.0 pin covers only the email OTP helpers
+tests/UpstreamSources/turnkey-crypto-2.15.0/ts-source/__tests__/crypto-test.ts:135	supplementary-pin: same upstream test as turnkey-crypto-2.8.8, mapped there; the 2.15.0 pin covers only the email OTP helpers
+tests/UpstreamSources/turnkey-crypto-2.15.0/ts-source/__tests__/crypto-test.ts:143	not-ported: extractPrivateKeyFromPKCS8Bytes — PKCS#8 import is outside the supported bundle API
+tests/UpstreamSources/turnkey-crypto-2.15.0/ts-source/__tests__/crypto-test.ts:155	not-ported: verifyRequestStamp — the package constructs signed requests but does not expose a request-stamp verifier
+tests/UpstreamSources/turnkey-crypto-2.15.0/ts-source/__tests__/crypto-test.ts:182	supplementary-pin: same upstream test as turnkey-crypto-2.8.8, mapped there; the 2.15.0 pin covers only the email OTP helpers
+tests/UpstreamSources/turnkey-crypto-2.15.0/ts-source/__tests__/crypto-test.ts:190	supplementary-pin: same upstream test as turnkey-crypto-2.8.8, mapped there; the 2.15.0 pin covers only the email OTP helpers
+tests/UpstreamSources/turnkey-crypto-2.15.0/ts-source/__tests__/crypto-test.ts:200	supplementary-pin: same upstream test as turnkey-crypto-2.8.8, mapped there; the 2.15.0 pin covers only the email OTP helpers
+tests/UpstreamSources/turnkey-crypto-2.15.0/ts-source/__tests__/crypto-test.ts:212	not-ported: fromDerSignature — short-form length; SignatureFormat.Raw builds r || s directly and is checked by ApiKeyStamperTests.Sign_Raw_Is64BytesOfRThenSFromTheDerSignature
+tests/UpstreamSources/turnkey-crypto-2.15.0/ts-source/__tests__/crypto-test.ts:223	not-ported: fromDerSignature — 33-byte INTEGER with leading zero; SignatureFormat.Raw builds r || s directly and is checked by ApiKeyStamperTests.Sign_Raw_Is64BytesOfRThenSFromTheDerSignature
+tests/UpstreamSources/turnkey-crypto-2.15.0/ts-source/__tests__/crypto-test.ts:236	not-ported: fromDerSignature — missing SEQUENCE tag (0x30); SignatureFormat.Raw builds r || s directly and is checked by ApiKeyStamperTests.Sign_Raw_Is64BytesOfRThenSFromTheDerSignature
+tests/UpstreamSources/turnkey-crypto-2.15.0/ts-source/__tests__/crypto-test.ts:253	not-ported: fromDerSignature — empty signature negative path; SignatureFormat.Raw builds r || s directly and is checked by ApiKeyStamperTests.Sign_Raw_Is64BytesOfRThenSFromTheDerSignature
+tests/UpstreamSources/turnkey-crypto-2.15.0/ts-source/__tests__/crypto-test.ts:259	not-ported: fromDerSignature — too-short signature negative path; SignatureFormat.Raw builds r || s directly and is checked by ApiKeyStamperTests.Sign_Raw_Is64BytesOfRThenSFromTheDerSignature
+tests/UpstreamSources/turnkey-crypto-2.15.0/ts-source/__tests__/crypto-test.ts:268	not-ported: fromDerSignature — unsupported length encoding (0x80-0xFE); SignatureFormat.Raw builds r || s directly and is checked by ApiKeyStamperTests.Sign_Raw_Is64BytesOfRThenSFromTheDerSignature
+tests/UpstreamSources/turnkey-crypto-2.15.0/ts-source/__tests__/crypto-test.ts:281	not-ported: fromDerSignature — short-form length boundary case; SignatureFormat.Raw builds r || s directly and is checked by ApiKeyStamperTests.Sign_Raw_Is64BytesOfRThenSFromTheDerSignature
+tests/UpstreamSources/turnkey-crypto-2.15.0/ts-source/__tests__/crypto-test.ts:301	not-ported: fromDerSignature — invalid r length; SignatureFormat.Raw builds r || s directly and is checked by ApiKeyStamperTests.Sign_Raw_Is64BytesOfRThenSFromTheDerSignature
+tests/UpstreamSources/turnkey-crypto-2.15.0/ts-source/__tests__/crypto-test.ts:318	not-ported: fromDerSignature — invalid s length; SignatureFormat.Raw builds r || s directly and is checked by ApiKeyStamperTests.Sign_Raw_Is64BytesOfRThenSFromTheDerSignature
+tests/UpstreamSources/turnkey-crypto-2.15.0/ts-source/__tests__/crypto-test.ts:335	not-ported: fromDerSignature — invalid non-padding r bytes; SignatureFormat.Raw builds r || s directly and is checked by ApiKeyStamperTests.Sign_Raw_Is64BytesOfRThenSFromTheDerSignature
+tests/UpstreamSources/turnkey-crypto-2.15.0/ts-source/__tests__/crypto-test.ts:352	not-ported: fromDerSignature — invalid non-padding s bytes; SignatureFormat.Raw builds r || s directly and is checked by ApiKeyStamperTests.Sign_Raw_Is64BytesOfRThenSFromTheDerSignature
+tests/UpstreamSources/turnkey-crypto-2.15.0/ts-source/__tests__/crypto-test.ts:371	not-ported: fromDerSignature — invalid r INTEGER tag; SignatureFormat.Raw builds r || s directly and is checked by ApiKeyStamperTests.Sign_Raw_Is64BytesOfRThenSFromTheDerSignature
+tests/UpstreamSources/turnkey-crypto-2.15.0/ts-source/__tests__/crypto-test.ts:388	not-ported: fromDerSignature — invalid s INTEGER tag; SignatureFormat.Raw builds r || s directly and is checked by ApiKeyStamperTests.Sign_Raw_Is64BytesOfRThenSFromTheDerSignature
+tests/UpstreamSources/turnkey-crypto-2.15.0/ts-source/__tests__/crypto-test.ts:408	not-ported: computeActivityFingerprint — added upstream after 2.8.8 and outside the email OTP subset of the 2.15.0 pin
+tests/UpstreamSources/turnkey-crypto-2.15.0/ts-source/__tests__/crypto-test.ts:422	not-ported: computeActivityFingerprint — added upstream after 2.8.8 and outside the email OTP subset of the 2.15.0 pin
+tests/UpstreamSources/turnkey-crypto-2.15.0/ts-source/__tests__/crypto-test.ts:430	not-ported: computeActivityFingerprint — added upstream after 2.8.8 and outside the email OTP subset of the 2.15.0 pin
+tests/UpstreamSources/turnkey-crypto-2.15.0/ts-source/__tests__/crypto-test.ts:436	not-ported: computeActivityFingerprint — added upstream after 2.8.8 and outside the email OTP subset of the 2.15.0 pin
+tests/UpstreamSources/turnkey-crypto-2.15.0/ts-source/__tests__/crypto-test.ts:448	supplementary-pin: same upstream test as turnkey-crypto-2.8.8, mapped there; the 2.15.0 pin covers only the email OTP helpers
+
 # ---- signature-test.ts test.each runtime variants ----
 # The Turnkey fixture row is covered by the deterministic PureJS fixture. The
 # OpenSSL keypair row exercises nodecrypto / WebCrypto / universal runtimes that

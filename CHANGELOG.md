@@ -7,6 +7,47 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `Crypto.EncryptOtpCodeToBundle`, `Crypto.VerifyOtpVerificationToken`,
+  `Crypto.VerificationTokenClaims` and
+  `Crypto.Constants.PRODUCTION_TLS_FETCHER_SIGN_PUBLIC_KEY`, ported from
+  `@turnkey/crypto@2.15.0` for Turnkey's encrypted email OTP flow.
+  `EncryptOtpCodeToBundle` accepts only a target bundle whose
+  `enclaveQuorumPublic` equals the TLS fetcher key.
+- An overload `VerifyOtpVerificationToken(jwt, checkExpiry, ...)` that can skip
+  the expiry check for clients whose clock cannot be trusted. Not in upstream.
+- `SignatureFormat` and `ApiKeyStamper.Sign(payload, format)`, ported from
+  `@turnkey/api-key-stamper@0.6.21`. `SignatureFormat.Raw` returns the same
+  low-S signature as 64-byte `r || s` hex.
+- Supplementary upstream pins for those subsets, with retained sources,
+  checksums, drift monitoring and coverage-map rows. Each snapshot is a subset
+  of upstream `src/`, listed in ADR-0006.
+- `EncryptOtpCodeToBundle` throws `ArgumentException` for a code or public key
+  with an unpaired surrogate.
+
+### Fixed
+
+- The upstream drift workflow matches an existing drift issue by its exact
+  title, so two pinned versions of one package cannot share an issue.
+
+## [2.0.0] — 2026-07-24
+
+### Changed
+
+- **Breaking:** misuse-resistant API for HPKE constants, trust anchors and
+  `baseUrl` (#29).
+
+## [1.0.1] — 2026-07-23
+
+### Fixed
+
+- Hardened input validation, secret handling and CI gates (#24).
+
+### Dependencies
+
+- Dependency and GitHub Actions updates (#22, #21, #13, #11, #15).
+
 ## [1.0.0] — 2026-07-17
 
 ### Added

@@ -13,6 +13,20 @@ mapping, coverage enumeration, and fixture provenance.
 | `src/ApiKeyStamper.cs` | `@turnkey/api-key-stamper` | 0.5.0 | `962a2d22c7c40240f05be98533769b37ab7dad7dbb5abec762c41007233d02bd` | `b711befbb88ec522452dbdac68f0e98762be10dd` |
 | `src/Http.cs` | `@turnkey/http` | 3.16.0 | `d849f2156633f63062c52067785df1ce33eac0659044df932862c5d6de9dbdaf` | `8def9ba521233137437ac7294693a4ae0a0d14da` |
 
+### Supplementary feature pins
+
+These pins cover only the named subset. Everything else in `src/Crypto.cs` and
+`src/ApiKeyStamper.cs` stays on the base pins above. See
+[ADR-0006](../adr/0006-supplementary-feature-pins.md).
+
+| Subset | C# implementation | npm package | Version | npm tarball SHA-256 | Git commit |
+|---|---|---|---:|---|---|
+| Email OTP: `encryptOtpCodeToBundle`, `verifyOtpVerificationToken`, `PRODUCTION_TLS_FETCHER_SIGN_PUBLIC_KEY` | `src/Crypto.cs` | `@turnkey/crypto` | 2.15.0 | `ae19a7d40f3efaed1735da3ce15f0f9d8b092f64c9413d66864f340d37c97464` | `b7d76976fba67e4345e5a68042d567f2a2b6df16` |
+| `SignatureFormat` and `ApiKeyStamper.sign(payload, format)` | `src/ApiKeyStamper.cs` | `@turnkey/api-key-stamper` | 0.6.21 | `28551095ccfa3ba17fe240d1277a9ec3639b2679f9cfefdfec765086d26a66f2` | `b7d76976fba67e4345e5a68042d567f2a2b6df16` |
+
+Upstream published both versions without a Git tag. The Git commit is the
+`build: release sdk` commit that set both package versions.
+
 `src/TurnkeyJsonContext.cs` is C#-specific infrastructure covering DTOs from
 multiple packages and therefore has no single upstream source file.
 
